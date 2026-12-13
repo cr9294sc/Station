@@ -84,8 +84,9 @@ export class TrainController {
     for (let i = 0; i < this.trains.length; i++) {
       const tr = this.trains[i];
       if (tr.track.serviceType === 'express') {
+        const waitDur = this.getHeadwayWaitDuration(tr.track);
         tr.phase = 'HEADWAY_WAIT';
-        tr.phaseElapsed = Math.max(0, 6 - tr.track.initialPhaseSec);
+        tr.phaseElapsed = Math.max(0, waitDur - Math.max(1.5, tr.track.initialPhaseSec));
       } else if (i === 0) {
         tr.phase = 'APPROACHING';
         tr.phaseElapsed = clamp(tr.track.initialPhaseSec * 0.6, 0.8, APPROACH_TIME - 1.2);
@@ -271,6 +272,10 @@ export class TrainController {
           tr.phaseElapsed = 0;
           tr.speed = 0;
           tr.departedCount += 1;
+          if (tr.track.serviceType === 'turnback') {
+            // Reset incoming direction so the next turnback train enters from the open end.
+            tr.activeDirection = tr.track.direction;
+          }
           const loadFactor = this.crowdLevel === 'peak' ? 0.68 : 0.35;
           tr.carOccupancy = Math.round(
             tr.track.trainCapacity * (loadFactor + this.rng() * 0.16),

@@ -298,6 +298,14 @@ export class CrowdEngine {
 
       for (const edge of platform.psdEdges) {
         if (edge.allowedFlow !== 'board' && edge.allowedFlow !== 'both') continue;
+        const track = this.station.tracks.find((t) => t.id === edge.trackId);
+        if (
+          !track ||
+          track.serviceType === 'express' ||
+          track.doorPolicy.boardSide === 'none'
+        ) {
+          continue;
+        }
         const psdZ =
           platform.bounds.z +
           (edge.side === 'north'
@@ -584,6 +592,30 @@ export class CrowdEngine {
         return;
       }
 
+      // Different-floor transfers (e.g. stacked B2<->B3) travel directly between floors;
+      // same-floor cross-platform transfers (Side/Spanish) ascend to concourse first.
+      if (targetGroup.platform.floorId !== slot.floorId) {
+        const hop = this.floorGraph.findNextHopLink(
+          slot.floorId,
+          targetGroup.platform.floorId,
+          slot.x,
+          slot.z,
+          platform,
+          this.rng() < ELEVATOR_SHARE,
+        );
+        if (!hop) {
+          this.releaseAgent(slot);
+          return;
+        }
+        const landing =
+          hop.link.fromFloor === slot.floorId ? hop.bottomLanding : hop.topLanding;
+        slot.activeLinkId = hop.link.id;
+        slot.targetX = landing[0];
+        slot.targetZ = landing[1];
+        slot.state = 'WALK_TO_VERTICAL';
+        return;
+      }
+
       // Cross-platform transfer via concourse (e.g., Side or Spanish platforms)
       this.routeUpToConcourse(slot, platform);
       return;
@@ -620,7 +652,31 @@ export class CrowdEngine {
   private onArrivedFloorFromVertical(a: AgentSlot): void {
     const concourse = this.station.floors.find((f) => f.isConcourse) ?? this.station.floors[0];
 
-    if (a.role === 'alighting' && a.floorId === concourse.id) {
+    if (a.role === 'alighting') {
+      if (a.floorId !== concourse.id) {
+        a.platformId =
+          this.station.platforms.find((p) => p.floorId === a.floorId)?.id ??
+          a.platformId;
+        const hop = this.floorGraph.findNextHopLink(
+          a.floorId,
+          concourse.id,
+          a.x,
+          a.z,
+          null,
+          this.rng() < ELEVATOR_SHARE,
+        );
+        if (!hop) {
+          this.releaseAgent(a);
+          return;
+        }
+        const landing =
+          hop.link.fromFloor === a.floorId ? hop.bottomLanding : hop.topLanding;
+        a.activeLinkId = hop.link.id;
+        a.targetX = landing[0];
+        a.targetZ = landing[1];
+        a.state = 'WALK_TO_UP_VERTICAL';
+        return;
+      }
       const exits = (concourse.gates ?? []).filter((g) => g.role === 'exit');
       if (exits.length === 0) {
         this.releaseAgent(a);
@@ -996,11 +1052,9 @@ export class CrowdEngine {
         }
       }
       if (blocked) continue;
-      // Only steer to corners visible around the obstacle and making progress toward the goal.
-      if (
-        this.segmentIntersectsRect(a.x, a.z, cx, cz, hitHole, CUTOUT_PUSH_MARGIN) !==
-        null
-      ) {
+      // Only steer to corners visible around the obstacle (using margin < CUTOUT_PUSH_MARGIN
+      // so agents already resting on the push boundary can always see outer corners).
+      if (this.segmentIntersectsRect(a.x, a.z, cx, cz, hitHole, 0.05) !== null) {
         continue;
       }
 
@@ -1154,10 +1208,6 @@ export class CrowdEngine {
       const [cx, cz] = clampPointToRect(a.x, a.z, floor.slabBounds, 0.4);
       a.x = cx;
       a.z = cz;
-      // Steer out of concourse stairwell cutouts while walking on B1
-      for (const hole of floor.cutouts) {
-        this.pushOutOfRect(a, hole, CUTOUT_PUSH_MARGIN);
-      }
     } else if (a.platformId) {
       const plat = this.platformMap.get(a.platformId);
       if (plat) {
@@ -1165,6 +1215,9 @@ export class CrowdEngine {
         a.x = cx;
         a.z = cz;
       }
+    }
+    for (const hole of floor.cutouts) {
+      this.pushOutOfRect(a, hole, CUTOUT_PUSH_MARGIN);
     }
   }
 

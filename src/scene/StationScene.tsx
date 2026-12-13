@@ -1,11 +1,20 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { OrbitControls } from '@react-three/drei';
+import { OrbitControls, PerspectiveCamera, View } from '@react-three/drei';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import * as THREE from 'three';
-import { getStationConfig } from '../data';
-import { CrowdEngine } from '../simulation/CrowdEngine';
-import { useSimStore } from '../store/useSimStore';
+import { useShallow } from 'zustand/react/shallow';
+import { getStationConfig, STATION_LIST } from '../data';
+import { CrowdEngine, type SimulationStats } from '../simulation/CrowdEngine';
+import { useSimStore, type SimSpeed } from '../store/useSimStore';
+import type { DioramaPalette } from '../theme/palette';
+import type {
+  CameraPresetId,
+  ConcourseMode,
+  CrowdLevel,
+  PassengerRole,
+  StationLayoutConfig,
+} from '../types/station';
 import { ArchitectureMesh } from './ArchitectureMesh';
 import { MonumentCrowdMesh } from './MonumentCrowdMesh';
 import { TrainsAndPSDs } from './TrainsAndPSDs';
@@ -14,14 +23,14 @@ import { useThemePalette } from './useThemePalette';
 import { VerticalLinksMesh } from './VerticalLinksMesh';
 
 interface CameraRigProps {
-  stationId: string;
-  cameraPreset: 'iso' | 'top' | 'side';
+  station: StationLayoutConfig;
+  cameraPreset: CameraPresetId;
   cameraPresetSeq: number;
   reducedMotion: boolean;
 }
 
 function CameraRig({
-  stationId,
+  station,
   cameraPreset,
   cameraPresetSeq,
   reducedMotion,
@@ -33,7 +42,6 @@ function CameraRig({
   const isAnimating = useRef(false);
 
   useEffect(() => {
-    const station = getStationConfig(stationId);
     const preset = station.cameraPresets[cameraPreset];
     desiredPos.current.set(preset.pos.x, preset.pos.y, preset.pos.z);
     desiredTarget.current.set(preset.target.x, preset.target.y, preset.target.z);
@@ -48,7 +56,7 @@ function CameraRig({
     } else {
       isAnimating.current = true;
     }
-  }, [stationId, cameraPreset, cameraPresetSeq, reducedMotion, camera]);
+  }, [station.id, cameraPreset, cameraPresetSeq, reducedMotion, camera]);
 
   useFrame((_, dt) => {
     if (!isAnimating.current || !controlsRef.current) return;
@@ -77,7 +85,7 @@ function CameraRig({
       minPolarAngle={0.14}
       maxPolarAngle={Math.PI / 2 - 0.14}
       minDistance={18}
-      maxDistance={115}
+      maxDistance={125}
       onStart={() => {
         // Cancel programmatic camera glide immediately if the user grabs OrbitControls.
         isAnimating.current = false;
@@ -86,21 +94,35 @@ function CameraRig({
   );
 }
 
-function SceneContent() {
-  const stationId = useSimStore((s) => s.stationId);
-  const isPlaying = useSimStore((s) => s.isPlaying);
-  const speed = useSimStore((s) => s.speed);
-  const crowdLevel = useSimStore((s) => s.crowdLevel);
-  const concourseMode = useSimStore((s) => s.concourseMode);
-  const cameraPreset = useSimStore((s) => s.cameraPreset);
-  const cameraPresetSeq = useSimStore((s) => s.cameraPresetSeq);
-  const highlightedRole = useSimStore((s) => s.highlightedRole);
-  const resetSeq = useSimStore((s) => s.resetSeq);
+interface StationWorldProps {
+  station: StationLayoutConfig;
+  isPlaying: boolean;
+  speed: SimSpeed;
+  crowdLevel: CrowdLevel;
+  concourseMode: ConcourseMode;
+  cameraPreset: CameraPresetId;
+  cameraPresetSeq: number;
+  highlightedRole: PassengerRole | null;
+  resetSeq: number;
+  palette: DioramaPalette;
+  reducedMotion: boolean;
+  onStatsUpdate: (stats: SimulationStats) => void;
+}
 
-  const station = getStationConfig(stationId);
-  const { palette } = useThemePalette();
-  const reducedMotion = useReducedMotion();
-
+function StationWorld({
+  station,
+  isPlaying,
+  speed,
+  crowdLevel,
+  concourseMode,
+  cameraPreset,
+  cameraPresetSeq,
+  highlightedRole,
+  resetSeq,
+  palette,
+  reducedMotion,
+  onStatsUpdate,
+}: StationWorldProps) {
   const engineRef = useRef<CrowdEngine | null>(null);
   if (!engineRef.current) {
     engineRef.current = new CrowdEngine(station, crowdLevel);
@@ -110,7 +132,7 @@ function SceneContent() {
     const engine = engineRef.current;
     if (!engine) return;
     engine.reset(station, useSimStore.getState().crowdLevel);
-    useSimStore.getState().setStats(engine.getStats());
+    onStatsUpdate(engine.getStats());
   }, [station, resetSeq]);
 
   useEffect(() => {
@@ -120,13 +142,22 @@ function SceneContent() {
   const handleStatsTick = () => {
     const engine = engineRef.current;
     if (engine) {
-      useSimStore.getState().setStats(engine.getStats());
+      onStatsUpdate(engine.getStats());
     }
   };
+
+  const initialCam = station.cameraPresets.iso.pos;
 
   return (
     <>
       <color attach="background" args={[palette.canvasBg]} />
+      <PerspectiveCamera
+        makeDefault
+        fov={26}
+        near={0.5}
+        far={260}
+        position={[initialCam.x, initialCam.y, initialCam.z]}
+      />
       <hemisphereLight
         args={[palette.ambientSky, palette.ambientGround, 0.92]}
       />
@@ -136,12 +167,12 @@ function SceneContent() {
         color={palette.keyLight}
         castShadow
         shadow-mapSize={[2048, 2048]}
-        shadow-camera-left={-32}
-        shadow-camera-right={32}
-        shadow-camera-top={24}
-        shadow-camera-bottom={-24}
+        shadow-camera-left={-36}
+        shadow-camera-right={36}
+        shadow-camera-top={26}
+        shadow-camera-bottom={-26}
         shadow-camera-near={5}
-        shadow-camera-far={95}
+        shadow-camera-far={105}
         shadow-bias={-0.0004}
       />
       <directionalLight
@@ -151,7 +182,7 @@ function SceneContent() {
       />
 
       <CameraRig
-        stationId={stationId}
+        station={station}
         cameraPreset={cameraPreset}
         cameraPresetSeq={cameraPresetSeq}
         reducedMotion={reducedMotion}
@@ -188,16 +219,220 @@ function SceneContent() {
   );
 }
 
-export function StationScene() {
+interface ComparePaneHudProps {
+  label: string;
+  selectedId: string;
+  stats: SimulationStats;
+  otherWaitingCount?: number;
+  onSelectStation: (stationId: string, stationName: string) => void;
+}
+
+function ComparePaneHud({
+  label,
+  selectedId,
+  stats,
+  otherWaitingCount,
+  onSelectStation,
+}: ComparePaneHudProps) {
+  const delta =
+    otherWaitingCount !== undefined ? stats.waitingCount - otherWaitingCount : null;
+
   return (
-    <Canvas
-      shadows
-      dpr={[1, 2]}
-      camera={{ fov: 26, near: 0.5, far: 250, position: [30, 26, 34] }}
-      gl={{ antialias: true, powerPreference: 'high-performance' }}
-      className="h-full w-full block"
-    >
-      <SceneContent />
-    </Canvas>
+    <div className="glass-panel pointer-events-auto flex flex-wrap items-center justify-between gap-2 rounded-2xl px-3.5 py-2 shadow-md">
+      <div className="flex items-center gap-2">
+        <span className="text-xs font-medium text-ink-muted">{label}</span>
+        <select
+          aria-label={`选择${label}站台`}
+          value={selectedId}
+          onChange={(e) => {
+            const st = getStationConfig(e.target.value);
+            onSelectStation(st.id, st.name);
+          }}
+          className="toolbar-btn rounded-lg border border-border bg-surface-elevated px-2 py-1 text-xs font-semibold text-ink"
+        >
+          {STATION_LIST.map((st) => (
+            <option key={st.id} value={st.id}>
+              {st.name}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div className="flex items-center gap-3 text-xs text-ink-muted">
+        <span>
+          滞留 <strong className="tabular-nums text-ink">{stats.platformCount}</strong>
+        </span>
+        <span>
+          候车 <strong className="tabular-nums text-ink">{stats.waitingCount}</strong>
+        </span>
+        <span>
+          等车 <strong className="tabular-nums text-ink">{stats.avgWaitSec}s</strong>
+        </span>
+        <span>
+          周转 <strong className="tabular-nums text-ink">{stats.throughputPerMin}</strong>/分
+        </span>
+        {delta !== null && (
+          <span
+            className={
+              delta < 0
+                ? 'tabular-nums font-semibold text-pro'
+                : delta > 0
+                  ? 'tabular-nums font-semibold text-con'
+                  : 'tabular-nums font-medium text-ink-muted'
+            }
+          >
+            {delta > 0 ? `+${delta} 候车` : delta < 0 ? `${delta} 候车` : '持平'}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function StationScene() {
+  const containerRef = useRef<HTMLDivElement>(null!);
+  const { palette } = useThemePalette();
+  const reducedMotion = useReducedMotion();
+
+  const {
+    stationId,
+    operatingModeId,
+    compareMode,
+    compareStationId,
+    isPlaying,
+    speed,
+    crowdLevel,
+    concourseMode,
+    cameraPreset,
+    cameraPresetSeq,
+    highlightedRole,
+    resetSeq,
+    stats,
+    compareStats,
+    setStationId,
+    setCompareStationId,
+    setStats,
+    setCompareStats,
+  } = useSimStore(
+    useShallow((s) => ({
+      stationId: s.stationId,
+      operatingModeId: s.operatingModeId,
+      compareMode: s.compareMode,
+      compareStationId: s.compareStationId,
+      isPlaying: s.isPlaying,
+      speed: s.speed,
+      crowdLevel: s.crowdLevel,
+      concourseMode: s.concourseMode,
+      cameraPreset: s.cameraPreset,
+      cameraPresetSeq: s.cameraPresetSeq,
+      highlightedRole: s.highlightedRole,
+      resetSeq: s.resetSeq,
+      stats: s.stats,
+      compareStats: s.compareStats,
+      setStationId: s.setStationId,
+      setCompareStationId: s.setCompareStationId,
+      setStats: s.setStats,
+      setCompareStats: s.setCompareStats,
+    })),
+  );
+
+  const primaryStation = useMemo(
+    () => getStationConfig(stationId, operatingModeId),
+    [stationId, operatingModeId],
+  );
+  const rightStation = useMemo(
+    () => getStationConfig(compareStationId),
+    [compareStationId],
+  );
+
+  return (
+    <div ref={containerRef} className="relative h-full w-full overflow-hidden">
+      {!compareMode ? (
+        <View className="h-full w-full">
+          <StationWorld
+            station={primaryStation}
+            isPlaying={isPlaying}
+            speed={speed}
+            crowdLevel={crowdLevel}
+            concourseMode={concourseMode}
+            cameraPreset={cameraPreset}
+            cameraPresetSeq={cameraPresetSeq}
+            highlightedRole={highlightedRole}
+            resetSeq={resetSeq}
+            palette={palette}
+            reducedMotion={reducedMotion}
+            onStatsUpdate={setStats}
+          />
+        </View>
+      ) : (
+        <div className="grid h-full w-full grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-border">
+          <div className="relative h-full w-full overflow-hidden">
+            <View className="h-full w-full">
+              <StationWorld
+                station={primaryStation}
+                isPlaying={isPlaying}
+                speed={speed}
+                crowdLevel={crowdLevel}
+                concourseMode={concourseMode}
+                cameraPreset={cameraPreset}
+                cameraPresetSeq={cameraPresetSeq}
+                highlightedRole={highlightedRole}
+                resetSeq={resetSeq}
+                palette={palette}
+                reducedMotion={reducedMotion}
+                onStatsUpdate={setStats}
+              />
+            </View>
+            <div className="pointer-events-none absolute top-3 inset-x-3 z-10">
+              <ComparePaneHud
+                label="左侧对比"
+                selectedId={stationId}
+                stats={stats}
+                onSelectStation={setStationId}
+              />
+            </div>
+          </div>
+
+          <div className="relative h-full w-full overflow-hidden">
+            <View className="h-full w-full">
+              <StationWorld
+                station={rightStation}
+                isPlaying={isPlaying}
+                speed={speed}
+                crowdLevel={crowdLevel}
+                concourseMode={concourseMode}
+                cameraPreset={cameraPreset}
+                cameraPresetSeq={cameraPresetSeq}
+                highlightedRole={highlightedRole}
+                resetSeq={resetSeq}
+                palette={palette}
+                reducedMotion={reducedMotion}
+                onStatsUpdate={setCompareStats}
+              />
+            </View>
+            <div className="pointer-events-none absolute top-3 inset-x-3 z-10">
+              <ComparePaneHud
+                label="右侧对比"
+                selectedId={compareStationId}
+                stats={compareStats}
+                otherWaitingCount={stats.waitingCount}
+                onSelectStation={setCompareStationId}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Single shared WebGL Canvas rendering one or both <View> viewports via gl.scissor */}
+      <Canvas
+        eventSource={containerRef}
+        shadows
+        dpr={[1, 2]}
+        gl={{ antialias: true, powerPreference: 'high-performance' }}
+        style={{ position: 'fixed', inset: 0, pointerEvents: 'none' }}
+      >
+        <View.Port />
+      </Canvas>
+    </div>
   );
 }

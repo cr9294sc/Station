@@ -1,7 +1,8 @@
 import type { StationLayoutConfig } from '../types/station';
 import { getTrainDoorXPositions, rectContains, rectsOverlap } from './geometry';
+import { resolveStationMode } from './mode';
 
-export function assertStationValid(station: StationLayoutConfig): void {
+function validateSingleStationConfig(station: StationLayoutConfig): void {
   const errors: string[] = [];
   const prefix = `[Station:${station.id}]`;
 
@@ -130,6 +131,13 @@ export function assertStationValid(station: StationLayoutConfig): void {
 
   if (errors.length > 0) {
     throw new Error(`Station config validation failed:\n${errors.join('\n')}`);
+  }
+}
+
+export function assertStationValid(station: StationLayoutConfig): void {
+  validateSingleStationConfig(station);
+  for (const mode of station.operatingModes ?? []) {
+    validateSingleStationConfig(resolveStationMode(station, mode.id));
   }
 }
 

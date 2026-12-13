@@ -76,9 +76,12 @@ export function TrainsAndPSDs({
     const engine = engineRef.current;
     if (!engine) return;
 
+    const modeSig = station.tracks
+      .map((t) => `${t.id}:${t.serviceType}:${t.lineColor}`)
+      .join('|');
     // 1. Update trains and train doors
     for (const tr of engine.trains.trains) {
-      const trainKey = `${station.id}:${tr.track.id}`;
+      const trainKey = `${station.id}:${modeSig}:${tr.track.id}`;
       const grp = trainGroupRefs.current.get(trainKey);
       if (grp) {
         grp.position.x = tr.x;
@@ -264,7 +267,10 @@ export function TrainsAndPSDs({
         }
         doorLocalOffsets.sort((a, b) => a - b);
 
-        const trainKey = `${station.id}:${track.id}`;
+        const modeSig = station.tracks
+          .map((t) => `${t.id}:${t.serviceType}:${t.lineColor}`)
+          .join('|');
+        const trainKey = `${station.id}:${modeSig}:${track.id}`;
         if (!trainDoorRefs.current.has(trainKey)) {
           trainDoorRefs.current.set(
             trainKey,
@@ -337,7 +343,7 @@ export function TrainsAndPSDs({
                       metalness={0.2}
                     />
                   </mesh>
-                  {/* Nose cab accent */}
+                  {/* Nose cab accent (and express speed bar when express) */}
                   {(isFrontNose || isRearNose) && (
                     <mesh
                       position={[
@@ -349,7 +355,18 @@ export function TrainsAndPSDs({
                       ]}
                     >
                       <boxGeometry args={[0.08, 1.15, CAR_WIDTH - 0.4]} />
-                      <meshStandardMaterial color={palette.trainWindow} roughness={0.3} />
+                      <meshStandardMaterial
+                        color={
+                          track.serviceType === 'express'
+                            ? track.lineColor
+                            : palette.trainWindow
+                        }
+                        emissive={
+                          track.serviceType === 'express' ? track.lineColor : '#000000'
+                        }
+                        emissiveIntensity={track.serviceType === 'express' ? 0.55 : 0}
+                        roughness={0.3}
+                      />
                     </mesh>
                   )}
                   {/* Inter-car gangway bellows */}

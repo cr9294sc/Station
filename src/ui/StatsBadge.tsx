@@ -17,13 +17,18 @@ const ROLE_LEGENDS: readonly RoleLegendItem[] = [
 ];
 
 export function StatsBadge() {
-  const { stats, highlightedRole, toggleHighlightedRole } = useSimStore(
+  const { stats, highlightedRole, compareMode, toggleHighlightedRole } = useSimStore(
     useShallow((s) => ({
       stats: s.stats,
       highlightedRole: s.highlightedRole,
+      compareMode: s.compareMode,
       toggleHighlightedRole: s.toggleHighlightedRole,
     })),
   );
+
+  if (compareMode) {
+    return null;
+  }
 
   return (
     <section

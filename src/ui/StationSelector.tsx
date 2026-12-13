@@ -1,24 +1,63 @@
 import { useEffect } from 'react';
-import { ChevronLeft, ChevronRight, Layers, MapPin, CheckCircle2, AlertCircle } from 'lucide-react';
+import {
+  AlertCircle,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  GitBranch,
+  Layers,
+  MapPin,
+} from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import { getStationConfig, STATION_LIST } from '../data';
 import { useSimStore } from '../store/useSimStore';
 
+const SHORT_NAMES: Record<string, string> = {
+  island: '标准岛式',
+  side: '标准侧式',
+  spanish: '西班牙式',
+  island_side: '一岛一侧',
+  dual_island: '双岛四线',
+  stacked_side: '叠落侧式',
+  terminal: '港湾尽头',
+  staggered_side: '错位侧式',
+};
+
 export function StationSelector() {
-  const { stationId, isSidebarOpen, setStationId, setSidebarOpen } = useSimStore(
+  const {
+    stationId,
+    operatingModeId,
+    compareMode,
+    isSidebarOpen,
+    setStationId,
+    setOperatingModeId,
+    setSidebarOpen,
+  } = useSimStore(
     useShallow((s) => ({
       stationId: s.stationId,
+      operatingModeId: s.operatingModeId,
+      compareMode: s.compareMode,
       isSidebarOpen: s.isSidebarOpen,
       setStationId: s.setStationId,
+      setOperatingModeId: s.setOperatingModeId,
       setSidebarOpen: s.setSidebarOpen,
     })),
   );
 
-  const activeStation = getStationConfig(stationId);
+  const activeStation = getStationConfig(stationId, operatingModeId);
+  const modes = activeStation.operatingModes ?? [];
+  const activeMode =
+    modes.find((m) => m.id === operatingModeId) ?? modes[0] ?? null;
 
   useEffect(() => {
-    document.title = `${activeStation.name} | 地铁站台半 3D 客流仿真`;
-  }, [activeStation.name]);
+    document.title = compareMode
+      ? '双屏对比 | 地铁站台半 3D 客流仿真'
+      : `${activeStation.name} | 地铁站台半 3D 客流仿真`;
+  }, [activeStation.name, compareMode]);
+
+  if (compareMode) {
+    return null;
+  }
 
   if (!isSidebarOpen) {
     return (
@@ -48,7 +87,7 @@ export function StationSelector() {
         <div className="flex items-center gap-2 min-w-0">
           <Layers className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
           <h1 className="truncate text-sm font-semibold text-ink">
-            地铁站台空间科普
+            地铁站台空间科普（8 类）
           </h1>
         </div>
         <button
@@ -63,11 +102,11 @@ export function StationSelector() {
         </button>
       </div>
 
-      {/* Station switcher */}
+      {/* Station switcher (8 topologies) */}
       <div
         role="group"
         aria-label="选择站台布局"
-        className="grid grid-cols-3 gap-1 border-b border-border p-2"
+        className="grid grid-cols-2 gap-1 border-b border-border p-2"
       >
         {STATION_LIST.map((st) => {
           const isSelected = st.id === activeStation.id;
@@ -79,15 +118,46 @@ export function StationSelector() {
               onClick={() => setStationId(st.id, st.name)}
               className={
                 isSelected
-                  ? 'toolbar-btn rounded-xl bg-accent px-2 py-1.5 text-xs font-semibold text-accent-ink shadow-xs motion-safe-transition'
-                  : 'toolbar-btn rounded-xl px-2 py-1.5 text-xs font-medium text-ink-muted hover:bg-surface-hover hover:text-ink motion-safe-transition'
+                  ? 'toolbar-btn rounded-xl bg-accent px-2.5 py-1.5 text-xs font-semibold text-accent-ink shadow-xs motion-safe-transition'
+                  : 'toolbar-btn rounded-xl px-2.5 py-1.5 text-xs font-medium text-ink-muted hover:bg-surface-hover hover:text-ink motion-safe-transition'
               }
             >
-              {st.name.replace('站台', '').replace('标准', '')}
+              {SHORT_NAMES[st.id] ?? st.name}
             </button>
           );
         })}
       </div>
+
+      {/* Operating mode switcher for stations with multi-mode operations (e.g. Dual-Island) */}
+      {modes.length > 0 && activeMode && (
+        <div className="border-b border-border px-3 py-2.5 space-y-1.5">
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-ink">
+            <GitBranch className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+            <span>运营模式切换</span>
+          </div>
+          <div role="group" aria-label="选择运营模式" className="grid grid-cols-2 gap-1">
+            {modes.map((m) => {
+              const selected = m.id === activeMode.id;
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => setOperatingModeId(m.id, m.label)}
+                  className={
+                    selected
+                      ? 'toolbar-btn rounded-lg bg-ink px-2 py-1 text-xs font-semibold text-canvas'
+                      : 'toolbar-btn rounded-lg border border-border px-2 py-1 text-xs font-medium text-ink-muted hover:bg-surface-hover hover:text-ink'
+                  }
+                >
+                  {m.label}
+                </button>
+              );
+            })}
+          </div>
+          <p className="text-xs text-ink-muted leading-snug">{activeMode.description}</p>
+        </div>
+      )}
 
       {/* Educational content */}
       <div className="flex-1 overflow-y-auto px-4 py-3.5 space-y-4 text-xs leading-relaxed">

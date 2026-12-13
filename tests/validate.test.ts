@@ -1,17 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { STATION_LIST, STATION_REGISTRY } from '../src/data';
+import { getStationConfig, STATION_LIST, STATION_REGISTRY } from '../src/data';
 import { getTrainDoorXPositions, rectsOverlap } from '../src/data/geometry';
 import { assertStationValid } from '../src/data/validate';
 
 describe('Station registry and topology validation', () => {
-  it('validates all P1 stations in STATION_REGISTRY', () => {
-    expect(STATION_LIST.length).toBe(3);
+  it('validates all 8 stations and their operating modes in STATION_REGISTRY', () => {
+    expect(STATION_LIST.length).toBe(8);
     for (const station of STATION_LIST) {
       expect(() => assertStationValid(station)).not.toThrow();
+      for (const mode of station.operatingModes ?? []) {
+        const resolved = getStationConfig(station.id, mode.id);
+        expect(() => assertStationValid(resolved)).not.toThrow();
+      }
     }
   });
 
-  it('has zero overlapping cutouts on every floor', () => {
+  it('has zero overlapping cutouts on every floor across all 8 stations', () => {
     for (const station of STATION_LIST) {
       for (const floor of station.floors) {
         for (let i = 0; i < floor.cutouts.length; i++) {

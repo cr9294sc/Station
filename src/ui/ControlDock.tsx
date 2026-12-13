@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Pause, Play, RotateCcw, Eye, Camera, Flame } from 'lucide-react';
+import { Pause, Play, RotateCcw, Eye, Camera, Flame, Columns2 } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import type { CameraPresetId, ConcourseMode, CrowdLevel } from '../types/station';
 import { type SimSpeed, useSimStore } from '../store/useSimStore';
@@ -92,12 +92,14 @@ export function ControlDock() {
     crowdLevel,
     concourseMode,
     cameraPreset,
+    compareMode,
     announcement,
     togglePlay,
     setSpeed,
     setCrowdLevel,
     setConcourseMode,
     setCameraPreset,
+    toggleCompareMode,
     triggerReset,
   } = useSimStore(
     useShallow((s) => ({
@@ -106,12 +108,14 @@ export function ControlDock() {
       crowdLevel: s.crowdLevel,
       concourseMode: s.concourseMode,
       cameraPreset: s.cameraPreset,
+      compareMode: s.compareMode,
       announcement: s.announcement,
       togglePlay: s.togglePlay,
       setSpeed: s.setSpeed,
       setCrowdLevel: s.setCrowdLevel,
       setConcourseMode: s.setConcourseMode,
       setCameraPreset: s.setCameraPreset,
+      toggleCompareMode: s.toggleCompareMode,
       triggerReset: s.triggerReset,
     })),
   );
@@ -267,6 +271,29 @@ export function ControlDock() {
                 </button>
               );
             })}
+          </div>
+
+          <span
+            role="separator"
+            aria-orientation="vertical"
+            className="hidden sm:inline-block h-5 w-px bg-border"
+          />
+
+          {/* Split-screen comparison toggle */}
+          <div role="group" aria-label="双屏对比视图" className="flex items-center">
+            <button
+              type="button"
+              aria-pressed={compareMode}
+              onClick={toggleCompareMode}
+              className={
+                compareMode
+                  ? 'toolbar-btn inline-flex items-center gap-1.5 rounded-xl bg-accent px-2.5 py-1.5 text-xs font-semibold text-accent-ink'
+                  : 'toolbar-btn inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-medium text-ink-muted hover:bg-surface-hover hover:text-ink'
+              }
+            >
+              <Columns2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>双屏对比</span>
+            </button>
           </div>
         </div>
       </div>
