@@ -1,0 +1,123 @@
+@import "tailwindcss";
+
+:root {
+  --color-canvas: #f4f3ef;
+  --color-surface: rgba(250, 249, 246, 0.78);
+  --color-surface-solid: #faf9f6;
+  --color-surface-elevated: rgba(255, 255, 255, 0.92);
+  --color-surface-hover: rgba(28, 31, 38, 0.06);
+  --color-ink: #1c1f26;
+  --color-ink-muted: #525866;
+  --color-border: rgba(28, 31, 38, 0.12);
+  --color-accent: #1d4ed8;
+  --color-accent-ink: #ffffff;
+  --color-boarding: #2563eb;
+  --color-alighting: #ea580c;
+  --color-transfer: #7c3aed;
+  --color-pro: #15803d;
+  --color-con: #b45309;
+  --color-focus: #1d4ed8;
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-canvas: #141820;
+    --color-surface: rgba(22, 27, 36, 0.8);
+    --color-surface-solid: #161b24;
+    --color-surface-elevated: rgba(30, 37, 49, 0.92);
+    --color-surface-hover: rgba(241, 245, 249, 0.09);
+    --color-ink: #f1f5f9;
+    --color-ink-muted: #94a3b8;
+    --color-border: rgba(148, 163, 184, 0.22);
+    --color-accent: #3b82f6;
+    --color-accent-ink: #0b1120;
+    --color-boarding: #3b82f6;
+    --color-alighting: #f97316;
+    --color-transfer: #a78bfa;
+    --color-pro: #4ade80;
+    --color-con: #fbbf24;
+    --color-focus: #60a5fa;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --color-surface: var(--color-surface-solid);
+    --color-surface-elevated: var(--color-surface-solid);
+  }
+}
+
+@theme {
+  --color-canvas: var(--color-canvas);
+  --color-surface: var(--color-surface);
+  --color-surface-solid: var(--color-surface-solid);
+  --color-surface-elevated: var(--color-surface-elevated);
+  --color-surface-hover: var(--color-surface-hover);
+  --color-ink: var(--color-ink);
+  --color-ink-muted: var(--color-ink-muted);
+  --color-border: var(--color-border);
+  --color-accent: var(--color-accent);
+  --color-accent-ink: var(--color-accent-ink);
+  --color-boarding: var(--color-boarding);
+  --color-alighting: var(--color-alighting);
+  --color-transfer: var(--color-transfer);
+  --color-pro: var(--color-pro);
+  --color-con: var(--color-con);
+  --color-focus: var(--color-focus);
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100dvw;
+  height: 100dvh;
+  overflow: hidden;
+  background-color: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Noto Sans SC", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.glass-panel {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  backdrop-filter: blur(20px) saturate(1.3);
+  -webkit-backdrop-filter: blur(20px) saturate(1.3);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .glass-panel {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.toolbar-btn {
+  min-inline-size: 28px;
+  min-block-size: 28px;
+}
+
+@media (pointer: coarse) {
+  .toolbar-btn {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+  }
+}
+
+:where(button, a, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .motion-safe-transition {
+    transition: none !important;
+  }
+}
