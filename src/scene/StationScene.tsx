@@ -4,6 +4,7 @@ import { OrbitControls, PerspectiveCamera, View } from '@react-three/drei';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import * as THREE from 'three';
 import { useShallow } from 'zustand/react/shallow';
+import { GlassSelect } from '@/components/liquid-glass/glass-select';
 import { getStationConfig, STATION_LIST } from '../data';
 import { CrowdEngine, type SimulationStats } from '../simulation/CrowdEngine';
 import { useSimStore, type SimSpeed } from '../store/useSimStore';
@@ -238,27 +239,20 @@ function ComparePaneHud({
     otherWaitingCount !== undefined ? stats.waitingCount - otherWaitingCount : null;
 
   return (
-    <div className="glass-panel pointer-events-auto flex flex-wrap items-center justify-between gap-2 rounded-2xl px-3.5 py-2 shadow-md">
-      <div className="flex items-center gap-2">
-        <span className="text-xs font-medium text-ink-muted">{label}</span>
-        <select
-          aria-label={`选择${label}站台`}
-          value={selectedId}
-          onChange={(e) => {
-            const st = getStationConfig(e.target.value);
-            onSelectStation(st.id, st.name);
-          }}
-          className="toolbar-btn rounded-lg border border-border bg-surface-elevated px-2 py-1 text-xs font-semibold text-ink"
-        >
-          {STATION_LIST.map((st) => (
-            <option key={st.id} value={st.id}>
-              {st.name}
-            </option>
-          ))}
-        </select>
-      </div>
+    <div className="pointer-events-auto flex flex-wrap items-end justify-between gap-3 rounded-[20px] border border-border bg-surface-solid/95 px-3.5 py-2.5 shadow-sm">
+      <GlassSelect
+        label={<span className="text-xs font-medium text-ink-muted">{label}</span>}
+        options={STATION_LIST.map((st) => ({ value: st.id, label: st.name }))}
+        value={selectedId}
+        onValueChange={(nextId) => {
+          if (!nextId) return;
+          const st = getStationConfig(nextId);
+          onSelectStation(st.id, st.name);
+        }}
+        className="!w-48 sm:!w-52"
+      />
 
-      <div className="flex items-center gap-3 text-xs text-ink-muted">
+      <div className="flex flex-wrap items-center gap-3 pb-1 text-xs text-ink-muted">
         <span>
           滞留 <strong className="tabular-nums text-ink">{stats.platformCount}</strong>
         </span>

@@ -3,12 +3,13 @@ import {
   AlertCircle,
   CheckCircle2,
   ChevronLeft,
-  ChevronRight,
   GitBranch,
   Layers,
   MapPin,
 } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
+import { GlassButton } from '@/components/liquid-glass/glass-button';
+import { GlassTabs } from '@/components/liquid-glass/glass-tabs';
 import { getStationConfig, STATION_LIST } from '../data';
 import { useSimStore } from '../store/useSimStore';
 
@@ -62,17 +63,18 @@ export function StationSelector() {
   if (!isSidebarOpen) {
     return (
       <div className="fixed top-4 left-4 z-20">
-        <button
-          type="button"
+        <GlassButton
+          size="md"
+          material="tinted"
+          icon={<Layers />}
+          iconPosition="start"
           onClick={() => setSidebarOpen(true)}
           aria-expanded={false}
           aria-controls="station-guide-drawer"
-          className="glass-panel toolbar-btn inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-sm font-medium text-ink shadow-sm hover:bg-surface-hover motion-safe-transition"
+          className="border border-border bg-surface-solid text-ink"
         >
-          <Layers className="h-4 w-4 text-accent" aria-hidden="true" />
-          <span>{activeStation.name}</span>
-          <ChevronRight className="h-4 w-4 text-ink-muted" aria-hidden="true" />
-        </button>
+          {activeStation.name}
+        </GlassButton>
       </div>
     );
   }
@@ -81,14 +83,17 @@ export function StationSelector() {
     <aside
       id="station-guide-drawer"
       aria-label="站台结构与科普说明"
-      className="glass-panel fixed top-4 left-4 z-20 flex w-80 max-w-[calc(100dvw-2rem)] max-h-[calc(100dvh-7.5rem)] flex-col rounded-2xl shadow-lg overflow-hidden"
+      className="fixed top-4 left-4 z-20 flex w-80 max-w-[calc(100dvw-2rem)] max-h-[calc(100dvh-6.75rem)] flex-col overflow-hidden rounded-[22px] border border-border bg-surface-solid shadow-[0_14px_40px_-14px_rgba(15,23,42,0.18)]"
     >
       <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
-        <div className="flex items-center gap-2 min-w-0">
+        <div className="flex min-w-0 items-center gap-2">
           <Layers className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
-          <h1 className="truncate text-sm font-semibold text-ink">
-            地铁站台空间科普（8 类）
+          <h1 className="truncate text-sm font-semibold tracking-[-0.01em] text-ink">
+            地铁站台空间科普
           </h1>
+          <span className="shrink-0 rounded-full bg-surface-subtle px-2 py-0.5 text-[11px] font-medium text-ink-muted tabular-nums">
+            {STATION_LIST.length} 类
+          </span>
         </div>
         <button
           type="button"
@@ -96,17 +101,17 @@ export function StationSelector() {
           aria-label="收起科普说明面板"
           aria-expanded={true}
           aria-controls="station-guide-drawer"
-          className="toolbar-btn inline-flex items-center justify-center rounded-lg p-1 text-ink-muted hover:bg-surface-hover hover:text-ink"
+          className="apple-hit inline-flex items-center justify-center rounded-lg p-1 text-ink-muted hover:bg-surface-hover hover:text-ink motion-safe-transition"
         >
           <ChevronLeft className="h-4 w-4" aria-hidden="true" />
         </button>
       </div>
 
-      {/* Station switcher (8 topologies) */}
+      {/* Plain Apple sidebar switcher (glass stays on floating controls) */}
       <div
         role="group"
         aria-label="选择站台布局"
-        className="grid grid-cols-2 gap-1 border-b border-border p-2"
+        className="grid grid-cols-2 gap-1.5 border-b border-border p-3"
       >
         {STATION_LIST.map((st) => {
           const isSelected = st.id === activeStation.id;
@@ -118,8 +123,8 @@ export function StationSelector() {
               onClick={() => setStationId(st.id, st.name)}
               className={
                 isSelected
-                  ? 'toolbar-btn rounded-xl bg-accent px-2.5 py-1.5 text-xs font-semibold text-accent-ink shadow-xs motion-safe-transition'
-                  : 'toolbar-btn rounded-xl px-2.5 py-1.5 text-xs font-medium text-ink-muted hover:bg-surface-hover hover:text-ink motion-safe-transition'
+                  ? 'apple-hit rounded-xl bg-accent-soft px-2.5 py-1.5 text-xs font-semibold text-accent motion-safe-transition'
+                  : 'apple-hit rounded-xl px-2.5 py-1.5 text-xs font-medium text-ink-muted hover:bg-surface-hover hover:text-ink motion-safe-transition'
               }
             >
               {SHORT_NAMES[st.id] ?? st.name}
@@ -128,43 +133,37 @@ export function StationSelector() {
         })}
       </div>
 
-      {/* Operating mode switcher for stations with multi-mode operations (e.g. Dual-Island) */}
+      {/* Operating mode switcher using GlassTabs segmented control */}
       {modes.length > 0 && activeMode && (
-        <div className="border-b border-border px-3 py-2.5 space-y-1.5">
+        <div className="space-y-2 border-b border-border px-4 py-3">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-ink">
             <GitBranch className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
             <span>运营模式切换</span>
           </div>
-          <div role="group" aria-label="选择运营模式" className="grid grid-cols-2 gap-1">
-            {modes.map((m) => {
-              const selected = m.id === activeMode.id;
-              return (
-                <button
-                  key={m.id}
-                  type="button"
-                  aria-pressed={selected}
-                  onClick={() => setOperatingModeId(m.id, m.label)}
-                  className={
-                    selected
-                      ? 'toolbar-btn rounded-lg bg-ink px-2 py-1 text-xs font-semibold text-canvas'
-                      : 'toolbar-btn rounded-lg border border-border px-2 py-1 text-xs font-medium text-ink-muted hover:bg-surface-hover hover:text-ink'
-                  }
-                >
-                  {m.label}
-                </button>
-              );
-            })}
-          </div>
-          <p className="text-xs text-ink-muted leading-snug">{activeMode.description}</p>
+          <GlassTabs
+            aria-label="选择运营模式"
+            size="md"
+            value={activeMode.id}
+            onValueChange={(nextId) => {
+              const found = modes.find((m) => m.id === nextId);
+              if (found) {
+                setOperatingModeId(found.id, found.label);
+              }
+            }}
+            options={modes.map((m) => ({ value: m.id, label: m.label }))}
+          />
+          <p className="text-xs leading-snug text-ink-muted">{activeMode.description}</p>
         </div>
       )}
 
       {/* Educational content */}
-      <div className="flex-1 overflow-y-auto px-4 py-3.5 space-y-4 text-xs leading-relaxed">
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4 text-xs leading-relaxed">
         <header className="space-y-1">
-          <h2 className="text-base font-semibold text-ink">{activeStation.name}</h2>
+          <h2 className="text-[17px] leading-snug font-semibold tracking-[-0.015em] text-ink">
+            {activeStation.name}
+          </h2>
           <p className="text-xs font-medium text-ink-muted">{activeStation.enName}</p>
-          <p className="pt-1 text-xs text-ink">{activeStation.summary}</p>
+          <p className="pt-1.5 text-[13px] leading-relaxed text-ink">{activeStation.summary}</p>
         </header>
 
         <section className="space-y-1.5">
@@ -197,12 +196,12 @@ export function StationSelector() {
           </ul>
         </section>
 
-        <section className="space-y-1.5 border-t border-border pt-3">
+        <section className="space-y-1.5 border-t border-border pt-3.5">
           <h3 className="flex items-center gap-1.5 text-xs font-semibold text-ink">
             <MapPin className="h-3.5 w-3.5 shrink-0 text-accent" aria-hidden="true" />
             <span>典型真实车站</span>
           </h3>
-          <ul className="space-y-1 text-ink-muted">
+          <ul className="space-y-1.5 text-ink-muted">
             {activeStation.realWorldExamples.map((ex, idx) => (
               <li key={idx} className="flex flex-col">
                 <span className="font-medium text-ink">

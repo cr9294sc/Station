@@ -1,91 +1,47 @@
-import { useEffect, useRef } from 'react';
-import { Pause, Play, RotateCcw, Eye, Camera, Flame, Columns2 } from 'lucide-react';
+import { Columns2, Pause, Play, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
+import {
+  GlassButtonGroup,
+  GlassButtonGroupItem,
+} from '@/components/liquid-glass/glass-button-group';
+import {
+  GlassMenu,
+  GlassMenuContent,
+  GlassMenuGroup,
+  GlassMenuLabel,
+  GlassMenuRadioGroup,
+  GlassMenuRadioItem,
+  GlassMenuSeparator,
+  GlassMenuTrigger,
+} from '@/components/liquid-glass/glass-menu';
+import { GlassTabs, type GlassTabOption } from '@/components/liquid-glass/glass-tabs';
 import type { CameraPresetId, ConcourseMode, CrowdLevel } from '../types/station';
 import { type SimSpeed, useSimStore } from '../store/useSimStore';
 
 const SPEED_OPTIONS: readonly { value: SimSpeed; label: string }[] = [
-  { value: 0.5, label: '0.5×' },
-  { value: 1, label: '1×' },
-  { value: 2, label: '2×' },
+  { value: 0.5, label: '0.5× 慢放' },
+  { value: 1, label: '1× 标准' },
+  { value: 2, label: '2× 加速' },
 ];
 
-const CROWD_OPTIONS: readonly { value: CrowdLevel; label: string }[] = [
+const CROWD_OPTIONS: readonly GlassTabOption<CrowdLevel>[] = [
   { value: 'off_peak', label: '平峰' },
   { value: 'peak', label: '高峰' },
 ];
 
 const CONCOURSE_OPTIONS: readonly { value: ConcourseMode; label: string }[] = [
-  { value: 'translucent', label: '站厅半透' },
-  { value: 'solid', label: '站厅实心' },
-  { value: 'hidden', label: '隐藏站厅' },
+  { value: 'translucent', label: 'B1 站厅半透' },
+  { value: 'solid', label: 'B1 站厅实心' },
+  { value: 'hidden', label: '隐藏 B1 站厅' },
 ];
 
-const CAMERA_OPTIONS: readonly { value: CameraPresetId; label: string }[] = [
+const CAMERA_OPTIONS: readonly GlassTabOption<CameraPresetId>[] = [
   { value: 'iso', label: '等轴测' },
   { value: 'top', label: '正俯视' },
   { value: 'side', label: '侧剖面' },
 ];
 
-function useToolbarRovingFocus(toolbarRef: React.RefObject<HTMLDivElement | null>) {
-  useEffect(() => {
-    const bar = toolbarRef.current;
-    if (!bar || 'focusGroup' in HTMLElement.prototype) return;
-
-    const getButtons = () =>
-      Array.from(bar.querySelectorAll<HTMLButtonElement>('button:not([disabled])'));
-
-    const initButtons = getButtons();
-    initButtons.forEach((btn, idx) => {
-      btn.tabIndex = idx === 0 ? 0 : -1;
-    });
-
-    const handleFocusIn = (ev: FocusEvent) => {
-      const target = ev.target;
-      if (!(target instanceof HTMLButtonElement)) return;
-      const items = getButtons();
-      if (!items.includes(target)) return;
-      items.forEach((b) => {
-        b.tabIndex = b === target ? 0 : -1;
-      });
-    };
-
-    const handleKeyDown = (ev: KeyboardEvent) => {
-      const items = getButtons();
-      const currentIdx = items.indexOf(document.activeElement as HTMLButtonElement);
-      if (currentIdx === -1 || items.length === 0) return;
-
-      const rtl = getComputedStyle(bar).direction === 'rtl';
-      let nextIdx: number | null = null;
-      if (ev.key === 'ArrowRight') {
-        nextIdx = (currentIdx + (rtl ? -1 : 1) + items.length) % items.length;
-      } else if (ev.key === 'ArrowLeft') {
-        nextIdx = (currentIdx + (rtl ? 1 : -1) + items.length) % items.length;
-      } else if (ev.key === 'Home') {
-        nextIdx = 0;
-      } else if (ev.key === 'End') {
-        nextIdx = items.length - 1;
-      }
-
-      if (nextIdx !== null) {
-        ev.preventDefault();
-        items[nextIdx].focus();
-      }
-    };
-
-    bar.addEventListener('focusin', handleFocusIn);
-    bar.addEventListener('keydown', handleKeyDown);
-    return () => {
-      bar.removeEventListener('focusin', handleFocusIn);
-      bar.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [toolbarRef]);
-}
-
 export function ControlDock() {
-  const toolbarRef = useRef<HTMLDivElement | null>(null);
-  useToolbarRovingFocus(toolbarRef);
-
   const {
     isPlaying,
     speed,
@@ -122,179 +78,120 @@ export function ControlDock() {
 
   return (
     <>
-      <div className="fixed inset-x-0 bottom-4 z-20 flex justify-center px-3 pointer-events-none">
+      <div className="pointer-events-none fixed inset-x-0 bottom-4 z-20 flex justify-center px-3">
         <div
-          ref={toolbarRef}
-          role="toolbar"
+          role="region"
           aria-label="仿真控制栏"
-          {...({ focusgroup: 'toolbar wrap' } as Record<string, string>)}
-          className="glass-panel pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-1.5 rounded-2xl px-3 py-2 shadow-lg"
+          className="pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-3"
         >
-          {/* Playback actions */}
-          <div role="group" aria-label="播放控制" className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={togglePlay}
-              aria-label={isPlaying ? '暂停仿真' : '播放仿真'}
-              title={isPlaying ? '暂停仿真' : '播放仿真'}
-              className="toolbar-btn inline-flex items-center gap-1.5 rounded-xl bg-accent px-3 py-1.5 text-xs font-semibold text-accent-ink motion-safe-transition"
+          {/* Group 1: Transport & Display Menu (one prominent accent action) */}
+          <GlassButtonGroup aria-label="仿真播放与视图操作" size="md">
+            <GlassButtonGroup size="md" className="bg-accent text-accent-ink">
+              <GlassButtonGroupItem
+                reveal={isPlaying ? '暂停' : '播放'}
+                onClick={togglePlay}
+                className="sm:[--glass-open:1]"
+              >
+                {isPlaying ? <Pause /> : <Play />}
+              </GlassButtonGroupItem>
+            </GlassButtonGroup>
+
+            <GlassButtonGroup
+              size="md"
+              className="border border-border bg-surface-solid text-ink"
             >
-              {isPlaying ? (
-                <Pause className="h-3.5 w-3.5" aria-hidden="true" />
-              ) : (
-                <Play className="h-3.5 w-3.5" aria-hidden="true" />
-              )}
-              <span>{isPlaying ? '暂停' : '播放'}</span>
-            </button>
+              <GlassButtonGroupItem reveal="重置" onClick={triggerReset}>
+                <RotateCcw />
+              </GlassButtonGroupItem>
+              <GlassButtonGroupItem
+                reveal={compareMode ? '退出对比' : '双屏对比'}
+                aria-pressed={compareMode}
+                onClick={toggleCompareMode}
+                className={compareMode ? 'text-accent font-semibold' : undefined}
+              >
+                <Columns2 />
+              </GlassButtonGroupItem>
+            </GlassButtonGroup>
 
-            <button
-              type="button"
-              onClick={triggerReset}
-              aria-label="重置仿真"
-              title="重置仿真"
-              className="toolbar-btn inline-flex items-center justify-center rounded-xl px-2 py-1.5 text-xs font-medium text-ink-muted hover:bg-surface-hover hover:text-ink"
-            >
-              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-          </div>
+            <GlassMenu>
+              <GlassButtonGroup
+                size="md"
+                className="border border-border bg-surface-solid text-ink"
+              >
+                <GlassMenuTrigger asChild>
+                  <GlassButtonGroupItem
+                    aria-label="倍速与站厅显示选项"
+                    className="px-0"
+                  >
+                    <SlidersHorizontal />
+                  </GlassButtonGroupItem>
+                </GlassMenuTrigger>
+              </GlassButtonGroup>
+              <GlassMenuContent side="top" align="end" className="min-w-48">
+                <GlassMenuGroup>
+                  <GlassMenuLabel>仿真倍速</GlassMenuLabel>
+                  <GlassMenuRadioGroup
+                    value={String(speed)}
+                    onValueChange={(next) => {
+                      const parsed = Number(next);
+                      if (parsed === 0.5 || parsed === 1 || parsed === 2) {
+                        setSpeed(parsed);
+                      }
+                    }}
+                  >
+                    {SPEED_OPTIONS.map((opt) => (
+                      <GlassMenuRadioItem
+                        key={opt.value}
+                        value={String(opt.value)}
+                      >
+                        {opt.label}
+                      </GlassMenuRadioItem>
+                    ))}
+                  </GlassMenuRadioGroup>
+                </GlassMenuGroup>
+                <GlassMenuSeparator />
+                <GlassMenuGroup>
+                  <GlassMenuLabel>站厅切面</GlassMenuLabel>
+                  <GlassMenuRadioGroup
+                    value={concourseMode}
+                    onValueChange={(next) => {
+                      if (
+                        next === 'translucent' ||
+                        next === 'solid' ||
+                        next === 'hidden'
+                      ) {
+                        setConcourseMode(next);
+                      }
+                    }}
+                  >
+                    {CONCOURSE_OPTIONS.map((opt) => (
+                      <GlassMenuRadioItem key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </GlassMenuRadioItem>
+                    ))}
+                  </GlassMenuRadioGroup>
+                </GlassMenuGroup>
+              </GlassMenuContent>
+            </GlassMenu>
+          </GlassButtonGroup>
 
-          <span
-            role="separator"
-            aria-orientation="vertical"
-            className="hidden sm:inline-block h-5 w-px bg-border"
+          {/* Group 2: Crowd intensity segmented control (40px md) */}
+          <GlassTabs
+            aria-label="客流强度"
+            size="md"
+            value={crowdLevel}
+            onValueChange={setCrowdLevel}
+            options={CROWD_OPTIONS}
           />
 
-          {/* Speed selector */}
-          <div role="group" aria-label="仿真倍速" className="flex items-center gap-0.5">
-            {SPEED_OPTIONS.map((opt) => {
-              const active = speed === opt.value;
-              return (
-                <button
-                  key={opt.value}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setSpeed(opt.value)}
-                  className={
-                    active
-                      ? 'toolbar-btn rounded-xl bg-ink px-2.5 py-1.5 text-xs font-semibold text-canvas'
-                      : 'toolbar-btn rounded-xl px-2.5 py-1.5 text-xs font-medium text-ink-muted hover:bg-surface-hover hover:text-ink'
-                  }
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
-          </div>
-
-          <span
-            role="separator"
-            aria-orientation="vertical"
-            className="hidden sm:inline-block h-5 w-px bg-border"
+          {/* Group 3: Camera presets segmented control (40px md) */}
+          <GlassTabs
+            aria-label="相机视角预设"
+            size="md"
+            value={cameraPreset}
+            onValueChange={setCameraPreset}
+            options={CAMERA_OPTIONS}
           />
-
-          {/* Crowd intensity */}
-          <div role="group" aria-label="客流强度" className="flex items-center gap-0.5">
-            <Flame className="hidden md:block h-3.5 w-3.5 mx-1 text-ink-muted" aria-hidden="true" />
-            {CROWD_OPTIONS.map((opt) => {
-              const active = crowdLevel === opt.value;
-              return (
-                <button
-                  key={opt.value}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setCrowdLevel(opt.value)}
-                  className={
-                    active
-                      ? 'toolbar-btn rounded-xl bg-ink px-2.5 py-1.5 text-xs font-semibold text-canvas'
-                      : 'toolbar-btn rounded-xl px-2.5 py-1.5 text-xs font-medium text-ink-muted hover:bg-surface-hover hover:text-ink'
-                  }
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
-          </div>
-
-          <span
-            role="separator"
-            aria-orientation="vertical"
-            className="hidden sm:inline-block h-5 w-px bg-border"
-          />
-
-          {/* B1 Concourse transparency */}
-          <div role="group" aria-label="B1 站厅显示模式" className="flex items-center gap-0.5">
-            <Eye className="hidden md:block h-3.5 w-3.5 mx-1 text-ink-muted" aria-hidden="true" />
-            {CONCOURSE_OPTIONS.map((opt) => {
-              const active = concourseMode === opt.value;
-              return (
-                <button
-                  key={opt.value}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setConcourseMode(opt.value)}
-                  className={
-                    active
-                      ? 'toolbar-btn rounded-xl bg-ink px-2.5 py-1.5 text-xs font-semibold text-canvas'
-                      : 'toolbar-btn rounded-xl px-2.5 py-1.5 text-xs font-medium text-ink-muted hover:bg-surface-hover hover:text-ink'
-                  }
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
-          </div>
-
-          <span
-            role="separator"
-            aria-orientation="vertical"
-            className="hidden sm:inline-block h-5 w-px bg-border"
-          />
-
-          {/* Camera presets */}
-          <div role="group" aria-label="相机视角预设" className="flex items-center gap-0.5">
-            <Camera className="hidden md:block h-3.5 w-3.5 mx-1 text-ink-muted" aria-hidden="true" />
-            {CAMERA_OPTIONS.map((opt) => {
-              const active = cameraPreset === opt.value;
-              return (
-                <button
-                  key={opt.value}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setCameraPreset(opt.value)}
-                  className={
-                    active
-                      ? 'toolbar-btn rounded-xl bg-ink px-2.5 py-1.5 text-xs font-semibold text-canvas'
-                      : 'toolbar-btn rounded-xl px-2.5 py-1.5 text-xs font-medium text-ink-muted hover:bg-surface-hover hover:text-ink'
-                  }
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
-          </div>
-
-          <span
-            role="separator"
-            aria-orientation="vertical"
-            className="hidden sm:inline-block h-5 w-px bg-border"
-          />
-
-          {/* Split-screen comparison toggle */}
-          <div role="group" aria-label="双屏对比视图" className="flex items-center">
-            <button
-              type="button"
-              aria-pressed={compareMode}
-              onClick={toggleCompareMode}
-              className={
-                compareMode
-                  ? 'toolbar-btn inline-flex items-center gap-1.5 rounded-xl bg-accent px-2.5 py-1.5 text-xs font-semibold text-accent-ink'
-                  : 'toolbar-btn inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-medium text-ink-muted hover:bg-surface-hover hover:text-ink'
-              }
-            >
-              <Columns2 className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>双屏对比</span>
-            </button>
-          </div>
         </div>
       </div>
 

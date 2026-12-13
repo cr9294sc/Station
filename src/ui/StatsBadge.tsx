@@ -1,5 +1,6 @@
 import { Users } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
+import { GlassCard } from '@/components/liquid-glass/glass-card';
 import type { PassengerRole } from '../types/station';
 import { useSimStore } from '../store/useSimStore';
 
@@ -31,15 +32,17 @@ export function StatsBadge() {
   }
 
   return (
-    <section
+    <GlassCard
+      material="tinted"
+      role="region"
       aria-label="实时客流指标与角色筛选"
-      className="glass-panel fixed top-4 right-4 z-20 hidden sm:flex flex-col gap-2.5 rounded-2xl px-4 py-3 shadow-md"
+      className="fixed top-4 right-4 z-20 hidden sm:flex flex-col gap-3 rounded-[22px] border border-border bg-surface-solid px-4 py-3 text-ink"
     >
       <div className="flex items-center gap-4 text-xs">
         <div className="flex items-center gap-1.5 text-ink-muted">
           <Users className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
           <span>站台滞留</span>
-          <strong className="tabular-nums text-sm font-semibold text-ink">
+          <strong className="tabular-nums text-[15px] font-semibold text-ink">
             {stats.platformCount}
           </strong>
         </div>
@@ -48,7 +51,7 @@ export function StatsBadge() {
 
         <div className="flex items-center gap-1.5 text-ink-muted">
           <span>门前候车</span>
-          <strong className="tabular-nums text-sm font-semibold text-ink">
+          <strong className="tabular-nums text-[15px] font-semibold text-ink">
             {stats.waitingCount}
           </strong>
         </div>
@@ -57,7 +60,7 @@ export function StatsBadge() {
 
         <div className="flex items-center gap-1.5 text-ink-muted">
           <span>周转率</span>
-          <strong className="tabular-nums text-sm font-semibold text-ink">
+          <strong className="tabular-nums text-[15px] font-semibold text-ink">
             {stats.throughputPerMin}
           </strong>
           <span>人/分</span>
@@ -79,8 +82,8 @@ export function StatsBadge() {
               onClick={() => toggleHighlightedRole(item.role)}
               className={
                 isPressed
-                  ? 'toolbar-btn inline-flex items-center gap-1.5 rounded-full bg-ink px-2.5 py-1 text-xs font-medium text-canvas motion-safe-transition'
-                  : 'toolbar-btn inline-flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1 text-xs font-medium text-ink-muted hover:bg-surface-hover hover:text-ink motion-safe-transition'
+                  ? 'apple-hit inline-flex items-center gap-1.5 rounded-full bg-ink px-2.5 py-1 text-xs font-semibold text-canvas motion-safe-transition'
+                  : 'apple-hit inline-flex items-center gap-1.5 rounded-full bg-surface-subtle px-2.5 py-1 text-xs font-medium text-ink-muted hover:bg-surface-hover hover:text-ink motion-safe-transition'
               }
             >
               <span
@@ -96,6 +99,6 @@ export function StatsBadge() {
           );
         })}
       </div>
-    </section>
+    </GlassCard>
   );
 }
